@@ -1,0 +1,80 @@
+import pytest
+from fastapi.testclient import TestClient
+
+from asi_project.api import app as api
+
+GOOD_REQUEST = {
+    "Type": "M",
+    "Air temperature [K]": 298.9,
+    "Process temperature [K]": 309.2,
+    "Rotational speed [rpm]": 1412,
+    "Torque [Nm]": 44.1,
+    "Tool wear [min]": 140,
+}
+
+
+class FakeModel:
+    classes_ = [0, 1]
+
+    def predict(self, df):
+        return [1]
+
+    def predict_proba(self, df):
+        return [[0.2, 0.8]]
+
+
+@pytest.fixture
+def load_calls(monkeypatch):
+    calls = []
+
+    def fake_load(path):
+        calls.append(path)
+        return FakeModel(), {"features": list(GOOD_REQUEST)}
+
+    monkeypatch.setenv("API_KEY", "test-key")
+    monkeypatch.setenv("MODEL_VERSION", "test-version")
+    monkeypatch.setenv("PERSISTENCE_MODE", "disabled")
+    monkeypatch.setattr(api, "load_model_package", fake_load)
+    return calls
+
+
+@pytest.fixture
+def client(load_calls):
+    with TestClient(api.app) as c:
+        yield c
+
+
+def test_healthz(client):
+    response = client.get("/healthz")
+    assert response.status_code == 200
+    assert response.json() == {
+        "status": "ok",
+        "model_version": "test-version",
+        "persistence": "disabled",
+    }
+
+
+def test_predict_ok(client):
+    response = client.post("/predict", json=GOOD_REQUEST)
+    assert response.status_code == 200
+    assert response.json() == {
+        "predicted_class": 1,
+        "probability": 0.8,
+        "model_version": "test-version",
+    }
+
+
+def test_predict_wrong_type_returns_422(client):
+    response = client.post("/predict", json={**GOOD_REQUEST, "Torque [Nm]": "abc"})
+    assert response.status_code == 422
+
+
+def test_predict_unknown_type_returns_422(client):
+    response = client.post("/predict", json={**GOOD_REQUEST, "Type": "Z"})
+    assert response.status_code == 422
+
+
+def test_model_loaded_once(client, load_calls):
+    for _ in range(3):
+        client.post("/predict", json=GOOD_REQUEST)
+    assert len(load_calls) == 1
