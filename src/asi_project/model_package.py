@@ -5,6 +5,7 @@ import joblib
 
 METADATA_KEYS = [
     "model_format",
+    "model_version",
     "features",
     "target",
     "positive_class",
@@ -43,6 +44,9 @@ def load_model_package(package_dir):
 
     with open(package_dir / "metadata.json", encoding="utf-8") as file:
         metadata = json.load(file)
+
+    if "model_version" not in metadata:
+        metadata["model_version"] = package_dir.name
 
     if metadata["model_format"] == "sklearn":
         model = joblib.load(package_dir / "model.joblib")

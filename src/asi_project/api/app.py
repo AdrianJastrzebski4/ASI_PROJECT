@@ -1,6 +1,7 @@
 import json
 from contextlib import asynccontextmanager
 
+import numpy as np
 import pandas as pd
 from fastapi import FastAPI
 
@@ -25,7 +26,22 @@ app = FastAPI(lifespan=lifespan)
 @app.get("/healthz")
 def healthz():
     s = app.state.settings
-    return {"status": "ok", "model_version": s.model_version, "persistence": s.persistence_mode}
+    return {
+        "status": "ok",
+        "model_version": app.state.metadata["model_version"],
+        "persistence": s.persistence_mode,
+    }
+
+
+def get_prediction(model, df):
+    proba = model.predict_proba(df)
+
+    if not isinstance(proba, pd.DataFrame):
+        proba = pd.DataFrame(proba, columns=list(model.classes_))
+
+    probability = float(proba.iloc[0].loc[1])
+    predicted_class = int(np.asarray(model.predict(df))[0])
+    return predicted_class, probability
 
 
 @app.post("/predict", response_model=PredictResponse)
@@ -33,22 +49,18 @@ def predict(request: PredictRequest):
     s = app.state.settings
     model = app.state.model
     features = app.state.metadata["features"]
+    model_version = app.state.metadata["model_version"]
 
     df = pd.DataFrame([request.model_dump(by_alias=True)])[features]
     df = normalize_input(df)
 
-    predicted_class = int(model.predict(df)[0])
-
-    all_probabilities = model.predict_proba(df)[0]
-    classes = list(model.classes_)
-    positive_index = classes.index(1)
-    probability = float(all_probabilities[positive_index])
+    predicted_class, probability = get_prediction(model, df)
 
     print(
         json.dumps(
             {
                 "event": "prediction",
-                "model_version": s.model_version,
+                "model_version": model_version,
                 "predicted_class": predicted_class,
                 "probability": probability,
                 "persistence": s.persistence_mode,
@@ -60,5 +72,5 @@ def predict(request: PredictRequest):
     return {
         "predicted_class": predicted_class,
         "probability": probability,
-        "model_version": s.model_version,
+        "model_version": model_version,
     }

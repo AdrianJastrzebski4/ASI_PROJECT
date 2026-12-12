@@ -1,3 +1,4 @@
+import pandas as pd
 import pytest
 from fastapi.testclient import TestClient
 
@@ -13,7 +14,7 @@ GOOD_REQUEST = {
 }
 
 
-class FakeModel:
+class FakeSklearnModel:
     classes_ = [0, 1]
 
     def predict(self, df):
@@ -23,16 +24,24 @@ class FakeModel:
         return [[0.2, 0.8]]
 
 
-@pytest.fixture
-def load_calls(monkeypatch):
+class FakeAutoGluonModel:
+    def predict(self, df):
+        return pd.Series([1])
+
+    def predict_proba(self, df):
+        return pd.DataFrame({1: [0.8], 0: [0.2]})
+
+
+@pytest.fixture(params=[FakeSklearnModel, FakeAutoGluonModel], ids=["sklearn", "autogluon"])
+def load_calls(request, monkeypatch):
     calls = []
+    model_cls = request.param
 
     def fake_load(path):
         calls.append(path)
-        return FakeModel(), {"features": list(GOOD_REQUEST)}
+        return model_cls(), {"features": list(GOOD_REQUEST), "model_version": "test-version"}
 
     monkeypatch.setenv("API_KEY", "test-key")
-    monkeypatch.setenv("MODEL_VERSION", "test-version")
     monkeypatch.setenv("PERSISTENCE_MODE", "disabled")
     monkeypatch.setattr(api, "load_model_package", fake_load)
     return calls

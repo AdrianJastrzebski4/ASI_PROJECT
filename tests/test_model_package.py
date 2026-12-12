@@ -15,6 +15,7 @@ def test_save_load_predict(tmp_path):
 
     metadata = {
         "model_format": "sklearn",
+        "model_version": "test",
         "features": list(config.model_features),
         "target": contract.target,
         "positive_class": contract.positive_class,
