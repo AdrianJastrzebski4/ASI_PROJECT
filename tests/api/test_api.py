@@ -4,6 +4,7 @@ from fastapi.testclient import TestClient
 
 from asi_project.api import app as api
 
+AUTH_HEADERS = {"X-API-Key": "test-key"}
 GOOD_REQUEST = {
     "Type": "M",
     "Air temperature [K]": 298.9,
@@ -64,7 +65,7 @@ def test_healthz(client):
 
 
 def test_predict_ok(client):
-    response = client.post("/predict", json=GOOD_REQUEST)
+    response = client.post("/predict", json=GOOD_REQUEST, headers=AUTH_HEADERS)
     assert response.status_code == 200
     assert response.json() == {
         "predicted_class": 1,
@@ -74,16 +75,39 @@ def test_predict_ok(client):
 
 
 def test_predict_wrong_type_returns_422(client):
-    response = client.post("/predict", json={**GOOD_REQUEST, "Torque [Nm]": "abc"})
+    response = client.post(
+        "/predict",
+        json={**GOOD_REQUEST, "Torque [Nm]": "abc"},
+        headers=AUTH_HEADERS,
+    )
     assert response.status_code == 422
 
 
 def test_predict_unknown_type_returns_422(client):
-    response = client.post("/predict", json={**GOOD_REQUEST, "Type": "Z"})
+    response = client.post(
+        "/predict",
+        json={**GOOD_REQUEST, "Type": "Z"},
+        headers=AUTH_HEADERS,
+    )
     assert response.status_code == 422
 
 
 def test_model_loaded_once(client, load_calls):
     for _ in range(3):
-        client.post("/predict", json=GOOD_REQUEST)
+        response = client.post("/predict", json=GOOD_REQUEST, headers=AUTH_HEADERS)
+        assert response.status_code == 200
     assert len(load_calls) == 1
+
+
+def test_predict_missing_api_key_returns_401(client):
+    response = client.post("/predict", json=GOOD_REQUEST)
+    assert response.status_code == 401
+
+
+def test_predict_invalid_api_key_returns_401(client):
+    response = client.post(
+        "/predict",
+        json=GOOD_REQUEST,
+        headers={"X-API-Key": "wrong-key"},
+    )
+    assert response.status_code == 401

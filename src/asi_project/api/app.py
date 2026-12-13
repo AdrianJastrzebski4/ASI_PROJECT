@@ -3,8 +3,9 @@ from contextlib import asynccontextmanager
 
 import numpy as np
 import pandas as pd
-from fastapi import FastAPI
+from fastapi import Depends, FastAPI
 
+from asi_project.api.auth import verify_api_key
 from asi_project.api.schema import PredictRequest, PredictResponse
 from asi_project.api.settings import get_settings
 from asi_project.data import normalize_input
@@ -44,7 +45,11 @@ def get_prediction(model, df):
     return predicted_class, probability
 
 
-@app.post("/predict", response_model=PredictResponse)
+@app.post(
+    "/predict",
+    response_model=PredictResponse,
+    dependencies=[Depends(verify_api_key)],
+)
 def predict(request: PredictRequest):
     s = app.state.settings
     model = app.state.model
