@@ -1,8 +1,11 @@
 import pandas as pd
 import pytest
 from fastapi.testclient import TestClient
+from sqlalchemy import create_engine, select
+from sqlalchemy.orm import Session
 
 from asi_project.api import app as api
+from asi_project.api.database import Prediction
 
 AUTH_HEADERS = {"X-API-Key": "test-key"}
 GOOD_REQUEST = {
@@ -111,3 +114,57 @@ def test_predict_invalid_api_key_returns_401(client):
         headers={"X-API-Key": "wrong-key"},
     )
     assert response.status_code == 401
+
+
+def test_predict_saved_to_sql(load_calls, monkeypatch, tmp_path):
+    db_path = tmp_path / "predictions.db"
+    database_url = f"sqlite:///{db_path.as_posix()}"
+
+    monkeypatch.setenv("PERSISTENCE_MODE", "sql")
+    monkeypatch.setenv("DATABASE_URL", database_url)
+
+    with TestClient(api.app) as client:
+        response = client.post(
+            "/predict",
+            json=GOOD_REQUEST,
+            headers=AUTH_HEADERS,
+        )
+        assert response.status_code == 200
+
+    engine = create_engine(database_url)
+
+    try:
+        with Session(engine) as session:
+            prediction = session.scalars(select(Prediction)).one()
+
+            assert prediction.created_at is not None
+            assert prediction.input_data == GOOD_REQUEST
+            assert prediction.predicted_class == 1
+            assert prediction.probability == 0.8
+            assert prediction.model_version == "test-version"
+    finally:
+        engine.dispose()
+
+
+def test_predict_disabled_no_database(load_calls, monkeypatch, tmp_path):
+    db_path = tmp_path / "predictions.db"
+    database_url = f"sqlite:///{db_path.as_posix()}"
+
+    monkeypatch.setenv("PERSISTENCE_MODE", "disabled")
+    monkeypatch.setenv("DATABASE_URL", database_url)
+
+    with TestClient(api.app) as client:
+        response = client.post(
+            "/predict",
+            json=GOOD_REQUEST,
+            headers=AUTH_HEADERS,
+        )
+
+        assert response.status_code == 200
+        assert response.json() == {
+            "predicted_class": 1,
+            "probability": 0.8,
+            "model_version": "test-version",
+        }
+
+    assert not db_path.exists()

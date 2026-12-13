@@ -6,6 +6,8 @@ import pandas as pd
 from fastapi import Depends, FastAPI
 
 from asi_project.api.auth import verify_api_key
+from asi_project.api.database import init_database
+from asi_project.api.repository import PredictionRepository
 from asi_project.api.schema import PredictRequest, PredictResponse
 from asi_project.api.settings import get_settings
 from asi_project.data import normalize_input
@@ -18,7 +20,18 @@ async def lifespan(app):
     app.state.settings = s
     app.state.model, app.state.metadata = load_model_package(s.model_path)
     print("Model wczytany:", s.model_path)
-    yield
+
+    engine = None
+    if s.persistence_mode == "sql":
+        engine = init_database(s.database_url)
+
+    app.state.repository = PredictionRepository(engine)
+
+    try:
+        yield
+    finally:
+        if engine is not None:
+            engine.dispose()
 
 
 app = FastAPI(lifespan=lifespan)
@@ -60,6 +73,13 @@ def predict(request: PredictRequest):
     df = normalize_input(df)
 
     predicted_class, probability = get_prediction(model, df)
+
+    app.state.repository.save(
+        input_data=request.model_dump(by_alias=True),
+        predicted_class=predicted_class,
+        probability=probability,
+        model_version=model_version,
+    )
 
     print(
         json.dumps(
