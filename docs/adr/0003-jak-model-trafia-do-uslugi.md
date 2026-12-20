@@ -1,6 +1,6 @@
 # ADR-3: Jak model trafia do usługi i obrazu
 
-- **Status** — proponowany (szkic S4, rozwijany w S5 i S6)
+- **Status** — przyjęty (część S4); uzupełnienie w S5 i S6
 - **Sprint** — S4
 - **Autor** — Kamil Bertram
 - **Recenzent** — Antoni Kluczkowski
@@ -39,6 +39,7 @@ Model to ok. 2% obrazu, więc kopiowanie go prawie nie zwiększa rozmiaru.
 
 ## Historia
 
-| Data | Zmiana |
-|---|---|
-| 2026-12-20 | Szkic (S4) |
+| Data | Zmiana                |
+|---|-----------------------|
+| 2026-12-20 | Szkic (S4)            |
+| 2026-12-20 | Recenzja szkicu ADR-3 |
