@@ -1,0 +1,12 @@
+*
+
+!constraints.txt
+!pyproject.toml
+!README.md
+!requirements/preflight-s4.txt
+!src/
+!data/06_models/packages/ag_fast/
+
+**/__pycache__/
+**/*.py[cod]
+**/*.egg-info/
