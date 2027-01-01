@@ -37,6 +37,33 @@ Model to ok. 2% obrazu, więc kopiowanie go prawie nie zwiększa rozmiaru.
 - Przed `docker build` trzeba pobrać model z W&B do `data/06_models/packages/ag_fast`.
 - Zmiana modelu wymaga przebudowania obrazu.
 
+## Uzupełnienie — Sprint 5
+
+### Lokalny system
+
+Docker Compose uruchamia trzy usługi: `ui`, `api` i `db`.
+Streamlit wysyła żądania do API, a API wykonuje predykcję i zapisuje jej
+wynik w PostgreSQL. Usługi komunikują się przez sieć Compose, używając nazw
+usług jako adresów.
+
+### Stan i persistence
+
+PostgreSQL przechowuje rekordy predykcji. Dane bazy znajdują się w nazwanym
+wolumenie, dzięki czemu pozostają dostępne po odtworzeniu kontenera.
+
+API korzysta z istniejącego repository ze Sprintu 4. W trybie `sql` zapisuje
+predykcje do bazy wskazanej przez `DATABASE_URL`. W trybie `disabled`
+wykonuje predykcje bez zapisu.
+
+### Konfiguracja
+
+Adres API dla UI, `API_KEY`, `DATABASE_URL` oraz ustawienia PostgreSQL są
+przekazywane przez zmienne środowiskowe. Lokalne wartości umieszczamy w
+`.env`, a nazwy potrzebnych zmiennych dokumentujemy w `.env.example`.
+Sekrety nie trafiają do repozytorium.
+
+Obraz API zawiera sterownik PostgreSQL.
+
 ## Historia
 
 | Data | Zmiana                |

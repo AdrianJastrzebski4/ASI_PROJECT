@@ -23,6 +23,7 @@ COPY constraints.txt ./
 COPY requirements/preflight-s4.txt requirements/preflight-s4.txt
 RUN python -m pip install -r requirements/preflight-s4.txt \
         "autogluon.tabular[lightgbm,catboost]==1.6.3" lightgbm==4.7.0 catboost==1.2.10 \
+        psycopg2-binary==2.9.10 \
         -c constraints.txt \
     && python -m pip check
 
