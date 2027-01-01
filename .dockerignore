@@ -5,6 +5,7 @@
 !README.md
 !requirements/preflight-s4.txt
 !src/
+!ui/
 !data/06_models/packages/ag_fast/
 
 **/__pycache__/
