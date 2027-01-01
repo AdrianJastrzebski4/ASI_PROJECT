@@ -55,6 +55,11 @@ def main() -> None:
         help="adres bazy widocznej ze smoke testu; wymagany, gdy usługa działa w trybie sql",
     )
     parser.add_argument("--timeout", type=float, default=30.0)
+    parser.add_argument(
+        "--expected-persistence",
+        choices=["sql", "disabled"],
+        help="oczekiwany tryb persistence",
+    )
     args = parser.parse_args()
 
     if not args.api_key:
@@ -76,6 +81,8 @@ def main() -> None:
         persistence = health_body.get("persistence")
         if persistence not in {"sql", "disabled"}:
             fail(f"nieznany tryb persistence: {persistence!r}")
+        if args.expected_persistence and persistence != args.expected_persistence:
+            fail(f"tryb persistence to {persistence!r}, oczekiwano {args.expected_persistence!r}")
         if persistence == "sql" and not args.database_url:
             parser.error("Usługa działa w trybie sql — podaj --database-url, żeby sprawdzić zapis.")
         print(f"[ok] tryb persistence: {persistence}")
